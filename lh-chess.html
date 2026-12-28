@@ -82,7 +82,10 @@
       }
 	</style>
 
-	<div class="control-row">
+    <div class="control-row">
+	  <form id="fen_input_form">
+	    <input type="text" id="fen_input"/>
+      </form>
 	  <div class="status-icon" id="checkmark" data-ready="true" aria-label="Status"></div>
 
 	  <div class="slider-group">
@@ -203,12 +206,15 @@
 		});
 	  }
 
+	  class GameEndError extends Error {}
+	  class RestartError extends Error {}
+
 	  const human_player = (color) => async (game) => {
 		refresh(game, color);
 	    const { promise, resolve } = Promise.withResolvers();
 		const moves_serialized = legal_moves(game, color);
 		if (moves_serialized == "") {
-		  throw new Error("no legal moves");
+		  throw new GameEndError();
 		}
 		const moves = moves_serialized.split(",");
 		var selected_square = null;
@@ -265,7 +271,7 @@
 	    console.log("set engine strength to", engine_samples);
 	  };
 
-	  var computer_player = (color) => async (game) => {
+	  const computer_player = (color) => async (game) => {
 		refresh(game, color);
 		const checkmark = document.getElementById("checkmark");
 		checkmark.dataset.ready = false;
@@ -274,17 +280,55 @@
 		return move;
 	  }
 
-	  var player1 = human_player("white");
-	  var player2 = computer_player("black");
 
 	  var game = new_game();
+	  let restart = createRestart();
 
-	  try {
-	    while (true) {
-	      game = play_move(game, await player1(game));
-	      game = play_move(game, await player2(game));
+      function createRestart() {
+        let { promise, resolve } = Promise.withResolvers();
+      
+        function arm(p) {
+          return p.then(new_game => {
+            ({ promise, resolve } = Promise.withResolvers());
+            signal = arm(promise);
+            game = new_game;
+			console.log("restart from ", new_game);
+            throw new RestartError();
+          });
+        }
+      
+        let signal = arm(promise);
+      
+        return {
+          get signal() { return signal; },
+          trigger(new_game) { resolve(new_game); },
+        };
+      }
+
+	  const fen_input_form = document.getElementById("fen_input_form")
+	  const fen_input = document.getElementById("fen_input")
+	  fen_input_form.addEventListener("submit", e => {
+        e.preventDefault();
+		restart.trigger(fen_input.value);
+	  });
+
+	  const player1 = human_player("white");
+	  const player2 = computer_player("black");
+
+	  while (true) {
+	    try {
+		  game = play_move(game, await Promise.race([player1(game), restart.signal]));
+	      game = play_move(game, await Promise.race([player2(game), restart.signal]));
+	    } catch (e) {
+		  if (e instanceof GameEndError) {
+			break;
+		  } else if (e instanceof RestartError) {
+		  	continue;
+		  } else {
+			console.log("unknown error: ", e);
+			break;
+		  }
 	    }
-	  } catch {
 	  }
 	</script>
   </body>
