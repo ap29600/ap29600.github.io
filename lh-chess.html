@@ -4,17 +4,22 @@
   <title>LH-chess</title>
   <body>
 	<style>
-      table.board { border-collapse: collapse; }
+      table.board {
+		  border-collapse: collapse;
+		  width: 95vmin;
+		  height: 95vmin;
+	  }
       table.board td { padding: 0; }
       table.board button { 
 		  display: block;
-		  width: 3rem;
-		  height: 3rem;
-		  font-size: 2rem;
+		  width: 100%;
+		  height: 100%;
+		  font-size: 10cqmin;
 		  line-height: 1;
 		  border: 0;
 		  cursor: pointer;
 		  position: relative;
+		  aspect-ratio: 1/1;
 	  }
       table.board .light { background: #e8e8e8; color: #111; }
       table.board .dark { background: hsl(37deg 50% 50%); color: #111; }
