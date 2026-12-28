@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <title>LH-chess</title>
+  <body>
+	<style>
+      table.board { border-collapse: collapse; }
+      table.board td { padding: 0; }
+      table.board button { 
+		  display: block;
+		  width: 3rem;
+		  height: 3rem;
+		  font-size: 2rem;
+		  line-height: 1;
+		  border: 0;
+		  cursor: pointer;
+		  position: relative;
+	  }
+      table.board .light { background: #e8e8e8; color: #111; }
+      table.board .dark { background: hsl(37deg 50% 50%); color: #111; }
+	  
+	  table.board button[data-marked]::after,
+	  table.board button.is-marked::after {
+		  content: "";
+		  position: absolute;
+		  inset: 18%;
+		  border-radius: 50%;
+		  border: 3px solid rgba(0, 120, 255, 0.75);
+		  pointer-events: none;
+	  }
+
+	  .control-row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .slider-group {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+	  .status-icon {
+        width: 22px;
+        height: 22px;
+        flex-shrink: 0;
+        box-sizing: border-box;
+        border: 3px solid #e4e4e7;
+        border-top-color: #3b82f6;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+
+      /* Ready state (checkmark) */
+      .status-icon[data-ready="true"] {
+        border: none;
+        border-radius: 0;
+        animation: none;
+        position: relative;
+      }
+
+      .status-icon[data-ready="true"]::after {
+        content: "";
+        position: absolute;
+        left: 7px;
+        top: 2px;
+        width: 6px;
+        height: 12px;
+        border: solid #16a34a;
+        border-width: 0 3px 3px 0;
+        transform: rotate(45deg);
+      }
+
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+	</style>
+
+	<div class="control-row">
+	  <div class="status-icon" id="checkmark" data-ready="true" aria-label="Status"></div>
+
+	  <div class="slider-group">
+	    <label for="engine-strength">engine strength</label>
+	    <input id="engine-strength" type="range" min="100" max="100000" value="50000">
+	  </div>
+	</div>
+    <div id="board"></div>
+	<div id="status"></div>
+
+	<details>
+	Left chess is a chess variant, where each piece moves as if it were the first piece that is found on its left, 
+	from the point of view of the piece's owner.
+
+	<p> If no piece is found on the left, then the search continues from the right side of the board, towards the piece itself.
+	It follows that a piece, placed alone on its row, moves normally.
+	</p>
+
+	<p>In the starting position, white's rook on A1 has no pieces on the left and so it moves like the rook on H1.
+	White's B1 knight moves like a rook, the C1 bishop like a knight, etc...
+	The king and queen for the black player are swapped compared to the classical chess starting position to prevent the imbalance
+	of different moves being available to the players.
+	</p>
+
+	<p>This version of the game doesn't include a two-square pawn push, en-paissant capturing, castling, or promotion.
+	They may be added in the future after it becomes more clear how they should interact with pieces changing identity.
+	</p>
+
+	</details>
+
+    <script type="module">
+
+      import init, { 
+	    install_panic_hook,
+		game_status,
+	  	new_game,
+	  	legal_moves,
+		computer_move,
+		play_move,
+	  } from "./pkg/lh_chess.js";
+
+      await init();
+	  install_panic_hook();
+
+	  var to_unicode = {}
+	  to_unicode['p'] = '♟';
+	  to_unicode['n'] = '♞';
+	  to_unicode['b'] = '♝';
+	  to_unicode['r'] = '♜';
+	  to_unicode['q'] = '♛';
+	  to_unicode['k'] = '♚';
+	  to_unicode['P'] = '♙';
+	  to_unicode['N'] = '♘';
+	  to_unicode['B'] = '♗';
+	  to_unicode['R'] = '♖';
+	  to_unicode['Q'] = '♕';
+	  to_unicode['K'] = '♔';
+	  to_unicode['.'] = ' ';
+
+      const files = "ABCDEFGH";
+
+	  var null_handler = (square) => { console.log("ignored click on ", square); };
+	  var handler = null_handler;
+
+      const table = document.createElement("table");
+      table.className = "board";
+      document.getElementById("board").appendChild(table);
+      for (let r = 0; r < 8; r++) {
+        const tr = document.createElement("tr");
+        const rank = 8 - r;
+    
+		const rank_label = document.createElement("td");
+		rank_label.textContent = rank;
+		tr.appendChild(rank_label);
+
+        for (let c = 0; c < 8; c++) {
+          const square = `${files[c]}${rank}`;
+          const td = document.createElement("td");
+          const btn = document.createElement("button");
+		  btn.id = square;
+    
+          btn.type = "button";
+          btn.className = (r + c) % 2 === 0 ? "light" : "dark";
+		  btn.onclick = () => { handler(square) };
+    
+          td.appendChild(btn);
+          tr.appendChild(td);
+        }
+        table.appendChild(tr);
+      }
+      const file_tr = document.createElement("tr");
+	  file_tr.appendChild(document.createElement("td"));
+      for (let c = 0; c < 8; c++) {
+        const td = document.createElement("td");
+		td.textContent = files[c];
+		file_tr.appendChild(td);
+	  }
+	  table.appendChild(file_tr);
+    
+      document.getElementById("board").appendChild(table);
+      const each_btn = (f) => {
+        for (let r = 0; r < 8; r++) {
+          const rank = 8 - r;
+          for (let c = 0; c < 8; c++) {
+            const square = `${files[c]}${rank}`;
+            const btn = document.getElementById(square);
+			f(btn,r,c)
+          }
+        }
+	  }
+
+	  const refresh = (game, color) => {
+	    console.log("refresh", game, color);
+	    document.getElementById("status").textContent = game_status(game, color);
+	    each_btn((btn, r, c) => { 
+		  delete btn.dataset.marked;
+		  btn.textContent = to_unicode[game[r*8+c]];
+		});
+	  }
+
+	  const human_player = (color) => async (game) => {
+		refresh(game, color);
+	    const { promise, resolve } = Promise.withResolvers();
+		const moves_serialized = legal_moves(game, color);
+		if (moves_serialized == "") {
+		  throw new Error("no legal moves");
+		}
+		const moves = moves_serialized.split(",");
+		var selected_square = null;
+
+		// a pair of mutually recursive callbacks that resolve clicks
+		// into legal moves and update the UI. when resolve() is called
+		// by finalize_move, the future returned from this function
+		// is ready and yields a move.
+		const initialize_move = (sq) => {
+		  handler = null_handler;
+		  refresh(game, color);
+		  var any_legal = false;
+
+		  // mark legal move targets
+		  for (const move of moves) {
+		    if (move.startsWith(sq)) {
+		      const other = move.slice(2);
+		      const btn = document.getElementById(other);
+		      btn.dataset.marked = "move";
+			  any_legal = true;
+		    }
+		  }
+
+		  if (any_legal) {
+		    selected_square = sq;
+		    handler = finalize_move;
+		  } else {
+		    selected_square = null;
+			handler = initialize_move;
+		  }
+		}
+
+		const finalize_move = (sq) => {
+		  handler = null_handler;
+		  refresh(game, color);
+		  const move = selected_square + sq;
+		  if (moves.includes(move)) {
+		    resolve(move);
+			return;
+		  } else {
+		    selected_square = null;
+		    initialize_move(sq);
+		  }
+		}
+
+		handler = initialize_move;
+		return await promise;
+	  }
+
+	  const slider = document.getElementById("engine-strength");
+	  var engine_samples = slider.value;
+	  slider.oninput = () => { 
+	    engine_samples = slider.value; 
+	    console.log("set engine strength to", engine_samples);
+	  };
+
+	  var computer_player = (color) => async (game) => {
+		refresh(game, color);
+		const checkmark = document.getElementById("checkmark");
+		checkmark.dataset.ready = false;
+	    const move = await computer_move(game, color, engine_samples);
+		checkmark.dataset.ready = true;
+		return move;
+	  }
+
+	  var player1 = human_player("white");
+	  var player2 = computer_player("black");
+
+	  var game = new_game();
+
+	  try {
+	    while (true) {
+	      game = play_move(game, await player1(game));
+	      game = play_move(game, await player2(game));
+	    }
+	  } catch {
+	  }
+	</script>
+  </body>
+</html>

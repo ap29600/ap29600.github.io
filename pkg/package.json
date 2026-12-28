@@ -1,0 +1,15 @@
+{
+  "name": "lh-chess",
+  "type": "module",
+  "version": "0.1.0",
+  "files": [
+    "lh_chess_bg.wasm",
+    "lh_chess.js",
+    "lh_chess.d.ts"
+  ],
+  "main": "lh_chess.js",
+  "types": "lh_chess.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
