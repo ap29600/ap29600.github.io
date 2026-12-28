@@ -94,6 +94,7 @@
 	</div>
     <div id="board"></div>
 	<div id="status"></div>
+	<div><table id="history"></table></div>
 
 	<details>
 	Left chess is a chess variant, where each piece moves as if it were the first piece that is found on its left, 
@@ -314,10 +315,50 @@
 	  const player1 = human_player("white");
 	  const player2 = computer_player("black");
 
+	  var game_history = [];
+
+	  const history_table = document.getElementById("history");
+	  const play_move_with_history = (game, move) => {
+	  	const new_game = play_move(game, move);
+	
+		var tr = history_table.lastElementChild;
+		if (tr == null || tr.cells.length == 2) {
+		  tr = document.createElement("tr");
+		  history_table.appendChild(tr);
+		}
+
+		const td = document.createElement("td");
+		const button = document.createElement("button");
+		const game_length = game_history.length;
+		console.log("length: ", game_length);
+		if (game_length % 2 == 0) {
+			button.onclick = () => { 
+				game_history.length = game_length;
+				const separator = document.createElement("tr");
+				separator.textContent = "---";
+				history_table.appendChild(separator);
+				const tr = document.createElement("tr");
+				history_table.appendChild(tr);
+				restart.trigger(game);
+			}
+		} else {
+			button.disabled = true;
+		}
+
+		history_table.appendChild(tr);
+		tr.appendChild(td);
+		td.appendChild(button);
+
+		button.textContent = move;
+
+		game_history.push(game);
+		return new_game;
+	  }
+
 	  while (true) {
 	    try {
-		  game = play_move(game, await Promise.race([player1(game), restart.signal]));
-	      game = play_move(game, await Promise.race([player2(game), restart.signal]));
+		  game = play_move_with_history(game, await Promise.race([player1(game), restart.signal]));
+	      game = play_move_with_history(game, await Promise.race([player2(game), restart.signal]));
 	    } catch (e) {
 		  if (e instanceof GameEndError) {
 			break;

@@ -23,8 +23,8 @@ export interface InitOutput {
     readonly legal_moves: (a: number, b: number, c: number, d: number) => [number, number];
     readonly new_game: () => [number, number];
     readonly play_move: (a: number, b: number, c: number, d: number) => [number, number];
-    readonly wasm_bindgen_df576075793498b7___convert__closures_____invoke___js_sys_5c79284289276c8a___Function_fn_wasm_bindgen_df576075793498b7___JsValue_____wasm_bindgen_df576075793498b7___sys__Undefined___js_sys_5c79284289276c8a___Function_fn_wasm_bindgen_df576075793498b7___JsValue_____wasm_bindgen_df576075793498b7___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
-    readonly wasm_bindgen_df576075793498b7___convert__closures_____invoke___wasm_bindgen_df576075793498b7___JsValue__core_d941ad8722425d2e___result__Result_____wasm_bindgen_df576075793498b7___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_e7c85a63c20448fb___convert__closures_____invoke___js_sys_b9a9b56fcfcb0b08___Function_fn_wasm_bindgen_e7c85a63c20448fb___JsValue_____wasm_bindgen_e7c85a63c20448fb___sys__Undefined___js_sys_b9a9b56fcfcb0b08___Function_fn_wasm_bindgen_e7c85a63c20448fb___JsValue_____wasm_bindgen_e7c85a63c20448fb___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
+    readonly wasm_bindgen_e7c85a63c20448fb___convert__closures_____invoke___wasm_bindgen_e7c85a63c20448fb___JsValue__core_d941ad8722425d2e___result__Result_____wasm_bindgen_e7c85a63c20448fb___JsError___true_: (a: number, b: number, c: any) => [number, number];
     readonly __wbindgen_exn_store: (a: number) => void;
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
