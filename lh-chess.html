@@ -18,6 +18,26 @@
 		  padding: 0.5rem;
 	  }
 
+	  div .bar {
+		  flex: 0 0 2cqmin;
+		  width: 2cqmin;
+		  height: 100%;
+		  background: #222;
+		  border-style: solid;
+		  border-radius: 5px;
+		  position:relative;
+	  }
+
+	  #eval-fill {
+		  height: 50%;
+		  width: 100%;
+		  background: #fff;
+		  position: absolute;
+		  border-style: none;
+		  border-radius: 0;
+		  bottom: 0;
+	  }
+
 	  .game-status-and-history {
 		flex: 1 1 20rem;
 	  }
@@ -113,7 +133,10 @@
 	</style>
 
     <div class="stack-or-columns">
-	  <div id="board"></div>
+	  <div style="display:flex; align-items: stretch; gap: 1cqmin">
+	    <div id="board"></div>
+	    <div class="bar"><div class="bar" id="eval-fill"></div></div>
+	  </div>
 	  <div class="game-status-and-history">
         <div class="control-row">
 	      <div class="status-icon" id="checkmark" data-ready="true" aria-label="Status"></div>
@@ -353,7 +376,11 @@
 		refresh(game, color);
 		const checkmark = document.getElementById("checkmark");
 		checkmark.dataset.ready = false;
-	    const move = await computer_move(game, color, engine_samples);
+	    const move_and_eval = await computer_move(game, color, engine_samples);
+		const [move, evaluation] = move_and_eval.split(",");
+		const percent = evaluation * 5 + 50;
+		console.log(percent);
+		document.getElementById("eval-fill").style.height = percent + "%";
 		checkmark.dataset.ready = true;
 		return move;
 	  }
