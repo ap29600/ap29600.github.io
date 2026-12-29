@@ -4,16 +4,47 @@
   <title>LH-chess</title>
   <body>
 	<style>
+	  .stack-or-columns {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	  }
+
+	  .stack-or-columns > div {
+		  flex: 1 1 20rem;
+		  border-style: solid;
+		  border-radius: 5px;
+		  border-color: gray;
+		  padding: 0.5rem;
+	  }
+
+	  .game-status-and-history {
+		flex: 1 1 20rem;
+	  }
+
+	  #status {
+		font-size: 1.5rem;
+	  }
+
       table.board {
 		  border-collapse: collapse;
 	  }
-      table.board td { padding: 0; }
+
+      table.board td {
+		  padding: 0;
+		  text-align: center;
+	  }
+
+      table.board .label { 
+		  padding: .1em;
+	  }
+
       table.board button { 
 		  display: block;
-		  width:  11.1cqmin;
-		  height: 11.1cqmin;
+		  width:  10cqmin;
+		  height: 10cqmin;
 		  overflow: hidden;
-		  font-size: 10cqmin;
+		  font-size: 9cqmin;
 		  line-height: 1;
 		  border: 0;
 		  cursor: pointer;
@@ -29,7 +60,7 @@
 		  position: absolute;
 		  inset: 18%;
 		  border-radius: 50%;
-		  border: 3px solid rgba(0, 120, 255, 0.75);
+		  border: 0.5cqmin solid rgba(0, 120, 255, 0.75);
 		  pointer-events: none;
 	  }
 
@@ -42,7 +73,6 @@
 	  .toggle-group,
       .slider-group {
         display: flex;
-        flex-direction: column;
         gap: 4px;
       }
 
@@ -82,21 +112,24 @@
       }
 	</style>
 
-    <div class="control-row">
-	  <div class="status-icon" id="checkmark" data-ready="true" aria-label="Status"></div>
-
-	  <div class="toggle-group">
-	    <label for="engine-toggle">engine toggle</label>
-	    <input type="checkbox" id="engine-toggle" checked="true"/>
-	  </div>
-	  <div class="slider-group">
-	    <label for="engine-strength">engine strength</label>
-	    <input id="engine-strength" type="range" min="100" max="100000" value="50000">
+    <div class="stack-or-columns">
+	  <div id="board"></div>
+	  <div class="game-status-and-history">
+        <div class="control-row">
+	      <div class="status-icon" id="checkmark" data-ready="true" aria-label="Status"></div>
+	      <div class="toggle-group">
+	        <label for="engine-toggle">engine</label>
+			<input type="checkbox" id="engine-toggle" checked="true"></input>
+	      </div>
+	      <div class="slider-group">
+	        <label for="engine-strength">depth</label>
+			<input id="engine-strength" type="range" min="100" max="100000" value="50000"></input>
+	      </div>
+	    </div>
+		<div id="status"></div>
+		<table id="history"></table>
 	  </div>
 	</div>
-    <div id="board"></div>
-	<div id="status"></div>
-	<div><table id="history"></table></div>
 	<form id="fen_input_form">
       <label for="fen_input">play from position (WIP)</label>
 	  <input type="text" id="fen_input"/>
@@ -164,6 +197,7 @@
         const rank = 8 - r;
     
 		const rank_label = document.createElement("td");
+		rank_label.className = "label";
 		rank_label.textContent = rank;
 		tr.appendChild(rank_label);
 
@@ -185,9 +219,10 @@
       const file_tr = document.createElement("tr");
 	  file_tr.appendChild(document.createElement("td"));
       for (let c = 0; c < 8; c++) {
-        const td = document.createElement("td");
-		td.textContent = files[c];
-		file_tr.appendChild(td);
+        const file_label = document.createElement("td");
+		file_label.className = "label";
+		file_label.textContent = files[c];
+		file_tr.appendChild(file_label);
 	  }
 	  table.appendChild(file_tr);
     
