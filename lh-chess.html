@@ -39,6 +39,7 @@
         gap: 14px;
       }
 
+	  .toggle-group,
       .slider-group {
         display: flex;
         flex-direction: column;
@@ -82,11 +83,12 @@
 	</style>
 
     <div class="control-row">
-	  <form id="fen_input_form">
-	    <input type="text" id="fen_input"/>
-      </form>
 	  <div class="status-icon" id="checkmark" data-ready="true" aria-label="Status"></div>
 
+	  <div class="toggle-group">
+	    <label for="engine-toggle">engine toggle</label>
+	    <input type="checkbox" id="engine-toggle" checked="true"/>
+	  </div>
 	  <div class="slider-group">
 	    <label for="engine-strength">engine strength</label>
 	    <input id="engine-strength" type="range" min="100" max="100000" value="50000">
@@ -95,6 +97,10 @@
     <div id="board"></div>
 	<div id="status"></div>
 	<div><table id="history"></table></div>
+	<form id="fen_input_form">
+      <label for="fen_input">play from position (WIP)</label>
+	  <input type="text" id="fen_input"/>
+    </form>
 
 	<details>
 	Left chess is a chess variant, where each piece moves as if it were the first piece that is found on its left, 
@@ -209,6 +215,31 @@
 	  class GameEndError extends Error {}
 	  class RestartError extends Error {}
 
+	  let restart = createRestart();
+
+      function createRestart() {
+        let { promise, resolve } = Promise.withResolvers();
+      
+        function arm(p) {
+          return p.then(new_game => {
+            ({ promise, resolve } = Promise.withResolvers());
+            signal = arm(promise);
+			if (new_game != null) {
+              game = new_game;
+			  console.log("restart from ", new_game);
+			}
+            throw new RestartError();
+          });
+        }
+      
+        let signal = arm(promise);
+      
+        return {
+          get signal() { return signal; },
+          trigger(new_game) { resolve(new_game); },
+        };
+      }
+
 	  const human_player = (color) => async (game) => {
 		refresh(game, color);
 	    const { promise, resolve } = Promise.withResolvers();
@@ -265,11 +296,23 @@
 	  }
 
 	  const slider = document.getElementById("engine-strength");
+	  const toggle = document.getElementById("engine-toggle");
+
 	  var engine_samples = slider.value;
 	  slider.oninput = () => { 
 	    engine_samples = slider.value; 
 	    console.log("set engine strength to", engine_samples);
 	  };
+
+	  toggle.addEventListener("change", e => {
+		if (e.target.checked) {
+		  player2 = computer_player("black");
+		} else {
+		  player2 = human_player("black");
+		}
+
+		restart.trigger(null);
+	  })
 
 	  const computer_player = (color) => async (game) => {
 		refresh(game, color);
@@ -282,67 +325,45 @@
 
 
 	  var game = new_game();
-	  let restart = createRestart();
-
-      function createRestart() {
-        let { promise, resolve } = Promise.withResolvers();
-      
-        function arm(p) {
-          return p.then(new_game => {
-            ({ promise, resolve } = Promise.withResolvers());
-            signal = arm(promise);
-            game = new_game;
-			console.log("restart from ", new_game);
-            throw new RestartError();
-          });
-        }
-      
-        let signal = arm(promise);
-      
-        return {
-          get signal() { return signal; },
-          trigger(new_game) { resolve(new_game); },
-        };
-      }
+	  var game_history = [];
 
 	  const fen_input_form = document.getElementById("fen_input_form")
 	  const fen_input = document.getElementById("fen_input")
 	  fen_input_form.addEventListener("submit", e => {
         e.preventDefault();
-		restart.trigger(fen_input.value);
+		const game = fen_input.value.split(' ')[0].replace(/\d/g, n => '.'.repeat(n)).replace(/\//g, '');
+		game_history.length = 0;
+		restart.trigger(game);
 	  });
 
 	  const player1 = human_player("white");
-	  const player2 = computer_player("black");
-
-	  var game_history = [];
+	  var   player2 = computer_player("black");
 
 	  const history_table = document.getElementById("history");
 	  const play_move_with_history = (game, move) => {
 	  	const new_game = play_move(game, move);
+		const game_length = game_history.length;
+		const is_white_to_move = game_length % 2 == 0;
 	
+		if (is_white_to_move) {
+		  history_table.appendChild(document.createElement("tr"));
+		} 
 		var tr = history_table.lastElementChild;
-		if (tr == null || tr.cells.length == 2) {
-		  tr = document.createElement("tr");
-		  history_table.appendChild(tr);
-		}
 
 		const td = document.createElement("td");
 		const button = document.createElement("button");
-		const game_length = game_history.length;
 		console.log("length: ", game_length);
-		if (game_length % 2 == 0) {
-			button.onclick = () => { 
-				game_history.length = game_length;
-				const separator = document.createElement("tr");
-				separator.textContent = "---";
-				history_table.appendChild(separator);
-				const tr = document.createElement("tr");
-				history_table.appendChild(tr);
-				restart.trigger(game);
+		button.onclick = () => { 
+			game_history.length = game_length;
+			const separator = document.createElement("tr");
+			separator.textContent = "Reset";
+			history_table.appendChild(separator);
+			const tr = document.createElement("tr");
+			if (!is_white_to_move) {
+			  tr.appendChild(document.createElement("td"));
 			}
-		} else {
-			button.disabled = true;
+			history_table.appendChild(tr);
+			restart.trigger(game);
 		}
 
 		history_table.appendChild(tr);
@@ -357,8 +378,11 @@
 
 	  while (true) {
 	    try {
-		  game = play_move_with_history(game, await Promise.race([player1(game), restart.signal]));
-	      game = play_move_with_history(game, await Promise.race([player2(game), restart.signal]));
+		  if (game_history.length % 2 == 0) {
+		  	game = play_move_with_history(game, await Promise.race([player1(game), restart.signal]));
+		  } else {
+	      	game = play_move_with_history(game, await Promise.race([player2(game), restart.signal]));
+		  }
 	    } catch (e) {
 		  if (e instanceof GameEndError) {
 			break;
